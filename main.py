@@ -1,4 +1,4 @@
-Python
+
 import streamlit as st
 
 # 1. 웹 페이지 기본 설정 (가장 위에서 한 번만 실행되어야 합니다)
