@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>당곡고 급식</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 480px; margin: 24px auto; padding: 0 16px; }
+    input { font-size: 16px; padding: 8px; }
+    #card { background: #f6f7f9; border-radius: 12px; padding: 16px; margin-top: 16px; }
+    #menu { line-height: 2; }
+    #calorie { font-weight: bold; color: #d9480f; }
+  </style>
+</head>
+<body>
+  <h1>🍱 당곡고 점심 급식</h1>
+
+  <label for="date">날짜 선택: </label>
+  <input type="date" id="date">
+
+  <div id="card" aria-live="polite">
+    <p id="message"></p>
+    <ul id="menu"></ul>
+    <p id="calorie"></p>
+  </div>
+
+  <script>
+    const dateInput = document.getElementById("date");
+    const message = document.getElementById("message");
+    const menu = document.getElementById("menu");
+    const calorie = document.getElementById("calorie");
+
+    // 가장 마지막에 보낸 요청의 번호
+    let latestRequest = 0;
+
+    async function loadMeal(date) {
+      const requestId = ++latestRequest;
+
+      // 이전 결과 지우기
+      menu.replaceChildren();
+      calorie.textContent = "";
+
+      if (!date) {
+        message.textContent = "날짜를 선택해 주세요.";
+        return;
+      }
+      message.textContent = "불러오는 중…";
+
+      const params = new URLSearchParams({
+        Type: "json",
+        ATPT_OFCDC_SC_CODE: "B10",
+        SD_SCHUL_CODE: "7010073",
+        MMEAL_SC_CODE: "2",
+        MLSV_YMD: date.replaceAll("-", ""),  // 2026-12-01 → 20261201
+      });
+
+      try {
+        const response = await fetch("https://open.neis.go.kr/hub/mealServiceDietInfo?" + params);
+        if (!response.ok) throw new Error("상태코드 " + response.status);
+        const data = await response.json();
+
+        // 그사이 다른 날짜를 골랐다면 이 결과는 버린다
+        if (requestId !== latestRequest) return;
+
+        if (!data.mealServiceDietInfo) {
+          if (data.RESULT?.CODE === "INFO-200") {
+            message.textContent = "이 날은 급식이 없어요. 🙂";
+            return;
+          }
+          throw new Error(data.RESULT?.MESSAGE ?? "알 수 없는 응답");
+        }
+
+        const meal = data.mealServiceDietInfo[1].row[0];
+        message.textContent = date + " 점심 메뉴";
+
+        meal.DDISH_NM.split("<br/>").forEach(dish => {
+          const li = document.createElement("li");
+          // 괄호 안이 숫자와 점으로만 된 부분(알레르기 번호)을 지운다
+          li.textContent = dish.replace(/\s*\([\d.\s]+\)/g, "").trim();
+          menu.appendChild(li);
+        });
+
+        calorie.textContent = "칼로리: " + meal.CAL_INFO;
+      } catch (error) {
+        if (requestId !== latestRequest) return;
+        message.textContent = "급식을 불러오지 못했어요. (" + error.message + ")";
+      }
+    }
+
+    // 처음에는 한국 시간 기준 오늘 (sv-SE 형식은 YYYY-MM-DD)
+    dateInput.value = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
+    dateInput.addEventListener("change", () => loadMeal(dateInput.value));
+    loadMeal(dateInput.value);
+  </script>
+</body>
+</html>
