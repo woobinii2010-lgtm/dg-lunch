@@ -5,14 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>당곡고 급식</title>
   <style>
+    html { background: #a9c8e8; }
     body { font-family: system-ui, sans-serif; max-width: 480px; margin: 24px auto; padding: 0 16px; }
     input { font-size: 16px; padding: 8px; }
     #card { background: #f6f7f9; border-radius: 12px; padding: 16px; margin-top: 16px; }
     #menu { line-height: 2; }
     #calorie { font-weight: bold; color: #d9480f; }
+    /* 눈은 글자 뒤에 그리고, 클릭을 방해하지 않게 한다 */
+    #snow { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
   </style>
 </head>
 <body>
+  <canvas id="snow" aria-hidden="true"></canvas>
+
   <h1>🍱 당곡고 점심 급식</h1>
 
   <label for="date">날짜 선택: </label>
@@ -51,7 +56,7 @@
         ATPT_OFCDC_SC_CODE: "B10",
         SD_SCHUL_CODE: "7010073",
         MMEAL_SC_CODE: "2",
-        MLSV_YMD: date.replaceAll("-", ""),  // 2026-12-01 → 20261201
+        MLSV_YMD: date.replaceAll("-", ""),
       });
 
       try {
@@ -75,7 +80,7 @@
 
         meal.DDISH_NM.split("<br/>").forEach(dish => {
           const li = document.createElement("li");
-          // 괄호 안이 숫자와 점으로만 된 부분(알레르기 번호)을 지운다
+          // 알레르기 번호 지우기
           li.textContent = dish.replace(/\s*\([\d.\s]+\)/g, "").trim();
           menu.appendChild(li);
         });
@@ -87,10 +92,59 @@
       }
     }
 
-    // 처음에는 한국 시간 기준 오늘 (sv-SE 형식은 YYYY-MM-DD)
+    // 처음에는 한국 시간 기준 오늘
     dateInput.value = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
     dateInput.addEventListener("change", () => loadMeal(dateInput.value));
     loadMeal(dateInput.value);
+
+    // ───── 눈 내리기 ─────
+    const canvas = document.getElementById("snow");
+    const ctx = canvas.getContext("2d");
+    let flakes = [];
+
+    // 눈송이의 가로 위치: 넓은 화면이면 양옆에서만 고른다
+    function randomX() {
+      const side = (canvas.width - 520) / 2;   // 한쪽 옆 공간의 너비
+      if (side < 40) return Math.random() * canvas.width;
+      const x = Math.random() * side;
+      return Math.random() < 0.5 ? x : canvas.width - x;
+    }
+
+    // 화면 크기에 맞춰 캔버스와 눈송이를 새로 만든다
+    function setupSnow() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      flakes = Array.from({ length: 120 }, () => ({
+        x: randomX(),
+        y: Math.random() * canvas.height,
+        r: Math.random() * 3 + 1,       // 크기
+        speed: Math.random() + 0.5,     // 떨어지는 속도
+      }));
+    }
+
+    function drawSnow() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "white";
+
+      flakes.forEach(flake => {
+        ctx.beginPath();
+        ctx.arc(flake.x, flake.y, flake.r, 0, Math.PI * 2);
+        ctx.fill();
+
+        flake.y += flake.speed;
+        // 바닥에 닿으면 다시 위에서 시작
+        if (flake.y > canvas.height) {
+          flake.y = -flake.r;
+          flake.x = randomX();
+        }
+      });
+
+      requestAnimationFrame(drawSnow);
+    }
+
+    window.addEventListener("resize", setupSnow);
+    setupSnow();
+    drawSnow();
   </script>
 </body>
 </html>
